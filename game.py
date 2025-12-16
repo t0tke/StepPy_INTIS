@@ -1,5 +1,6 @@
 import pygame
 import config
+import time
 
 from core.map_loader import load_map
 from core.grid import Grid
@@ -68,7 +69,12 @@ class Game:
         self._step_num = 1
 
     def compute_path(self) -> Path:
+        start = time.perf_counter()
+
         p = self.agent.find_path(self.grid, self.start, self.goal)
+
+        end = time.perf_counter()
+        print(f"Elapsed time: {end - start:.6f} seconds")
         if not p.nodes:
             raise ValueError("Agent returned empty path (goal unreachable or bug).")
         p.validate_adjacent_4(self.grid.rows, self.grid.cols)

@@ -1,5 +1,5 @@
 from __future__ import annotations
-
+import heapq
 import random
 from dataclasses import dataclass
 from typing import Callable
@@ -91,43 +91,47 @@ class DFSAgent(Agent):
 
         return Path(path)
 
-
 class BranchAndBoundAgent(Agent):
 
     def __init__(self):
         super().__init__("BranchAndBound")
 
-    def list_cost(self,grid: Grid, curr_list):
+    def path_cost(self, grid: Grid, curr_path):
         summary = 0
-        for elem in curr_list:
-            summary+= grid.get(elem[0],elem[1]).cost
+        for elem in curr_path:
+            summary += grid.get(elem[0], elem[1]).cost
         return summary
 
     def find_path(self, grid: Grid, start: tuple[int, int], goal: tuple[int, int]) -> Path:
 
-        lists: list[list[tuple[int, int]]] = [[start]]
-        best_cost = {start: self.list_cost(grid, [start])}
+        start_cost = self.path_cost(grid, [start])
+        heap = [(start_cost, 1, [start])]
+        best_cost = {start: start_cost}
 
-        while lists and lists[0][-1] != goal:
+        while heap:
+            curr_path_cost, curr_path_len, curr_path = heapq.heappop(heap)
+            tail = curr_path[-1]
 
-            curr=lists.pop(0)
+            if curr_path_cost != best_cost.get(tail):
+                continue
 
-            tails= grid.neighbors4(curr[-1][0], curr[-1][1])
+            if tail == goal:
+                return Path(curr_path)
 
-            tails = [t for t in tails if t.pos not in curr]
+            tails = grid.neighbors4(tail[0], tail[1])
+            tails = [t for t in tails if t.pos not in curr_path]
 
             for t in tails:
-                new_path = curr + [t.pos]
-                new_cost = self.list_cost(grid, new_path)
+                new_path = curr_path + [t.pos]
+                new_path_cost = self.path_cost(grid, new_path)
+                new_path_len = curr_path_len + 1
 
-                if t.pos not in best_cost or new_cost < best_cost[t.pos]:
-                    best_cost[t.pos] = new_cost
-                    lists.append(new_path)
+                if t.pos not in best_cost or new_path_cost < best_cost[t.pos]:
+                    best_cost[t.pos] = new_path_cost
+                    heapq.heappush(heap, (new_path_cost, new_path_len, new_path))
 
-            lists.sort(key=lambda path: (self.list_cost(grid, path), len(path)))
+        return Path([])
 
-        if len(lists) == 0: return Path([])
-        return Path(lists.pop(0))
 
 
 class AStar(Agent):
@@ -135,41 +139,45 @@ class AStar(Agent):
     def __init__(self):
         super().__init__("AStar")
 
-    def list_cost_with_heuristic(self,grid: Grid, curr_list,goal):
+    def path_cost(self, grid: Grid, curr_path):
         summary = 0
-        for elem in curr_list:
-            summary+= grid.get(elem[0],elem[1]).cost
-        return summary+grid.manhattan(curr_list[-1], goal)
-
-    def list_cost(self,grid: Grid, curr_list):
-        summary = 0
-        for elem in curr_list:
-            summary+= grid.get(elem[0],elem[1]).cost
+        for elem in curr_path:
+            summary += grid.get(elem[0], elem[1]).cost
         return summary
 
     def find_path(self, grid: Grid, start: tuple[int, int], goal: tuple[int, int]) -> Path:
-        lists: list[list[tuple[int, int]]] = [[start]]
-        best_cost = {start: self.list_cost(grid, [start])}
 
-        while lists and lists[0][-1] != goal:
+        start_cost = self.path_cost(grid, [start])
+        start_cumulative_cost = start_cost + grid.manhattan(start, goal)
 
-            curr = lists.pop(0)
+        heap = [(start_cumulative_cost, 1, start_cost, [start])]
 
-            tails = grid.neighbors4(curr[-1][0], curr[-1][1])
+        best_cost = {start: start_cost}
 
-            tails = [t for t in tails if t.pos not in curr]
+        while heap:
+            curr_path_cumulative_cost, curr_path_length, curr_path_cost, curr_path = heapq.heappop(heap)
+            tail = curr_path[-1]
+
+            if curr_path_cost != best_cost.get(tail):
+                continue
+
+            if tail == goal:
+                return Path(curr_path)
+
+            tails = grid.neighbors4(tail[0], tail[1])
+            tails = [t for t in tails if t.pos not in curr_path]
 
             for t in tails:
-                new_path = curr + [t.pos]
-                new_cost = self.list_cost(grid, new_path)
+                new_path = curr_path + [t.pos]
+                new_path_cost = curr_path_cost + grid.get(t.pos[0], t.pos[1]).cost
+                new_path_cumulative_cost = new_path_cost + grid.manhattan(t.pos, goal)
+                new_path_len = curr_path_length + 1
 
-                if t.pos not in best_cost or new_cost < best_cost[t.pos]:
-                    best_cost[t.pos] = new_cost
-                    lists.append(new_path)
+                if t.pos not in best_cost or new_path_cost < best_cost[t.pos]:
+                    best_cost[t.pos] = new_path_cost
+                    heapq.heappush(heap, (new_path_cumulative_cost, new_path_len, new_path_cost, new_path))
 
-            lists.sort(key=lambda path: (self.list_cost_with_heuristic(grid, path, goal), len(path)))
-
-        return Path(lists.pop(0))
+        return Path([])
 
 
 AGENTS: dict[str, Callable[[], Agent]] = {
