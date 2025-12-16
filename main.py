@@ -1,16 +1,35 @@
-# This is a sample Python script.
-
-# Press Shift+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
-
-
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Ctrl+F8 to toggle the breakpoint.
+import os
+import sys
+import traceback
+import pygame
+import config
+from game import Game
 
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('Sve sam setupovo')
+def usage():
+    print("Usage:")
+    print("  python main.py [map_file] [AgentName]")
+    print("Example:")
+    print("  python main.py maps/map0.txt Example")
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+
+def main():
+    try:
+        pygame.init()
+
+        map_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(config.MAP_FOLDER, "map0.txt")
+        agent_name = sys.argv[2] if len(sys.argv) > 2 else "BranchAndBound"
+
+        g = Game(map_path=map_path, agent_name=agent_name)
+        g.run()
+
+    except Exception:
+        traceback.print_exc()
+        usage()
+        input("Press Enter to exit...")
+    finally:
+        pygame.quit()
+
+
+if __name__ == "__main__":
+    main()
